@@ -40,21 +40,22 @@ textarea{width:100%;height:80px}
 <main><h1>Vóley: torneo</h1><div id="v"></div></main>
 <script>
 const KEY='voley-marcador',G='Fase de grupos';
-let T=null,arm=false;
+let T=null,arm=false,cfg={n:0,pts:21,dif:0};
 try{T=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(T))}catch(e){}};
 const N=i=>'Equipo '+'ABCD'[i];
-function start(n){
+function start({n,pts,dif}){
  const f=n===4?[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]]:n===3?[[0,1],[1,2],[2,0],[1,0],[2,1],[0,2]]:[[0,1],[1,0],[0,1]];
- T={n,games:f.map(([a,b])=>({a,b,x:0,y:0,done:false,k:G}))};
+ T={n,pts,dif,games:f.map(([a,b])=>({a,b,x:0,y:0,done:false,k:G}))};
 }
+const over=(g,t)=>Math.max(g.x,g.y)>=(t.pts||21)&&(!t.dif||Math.abs(g.x-g.y)>=2);
 function table(){
  const t=Array.from({length:T.n},(_,i)=>({i,j:0,g:0,f:0,c:0}));
  T.games.filter(g=>g.done&&g.k===G).forEach(g=>[[g.a,g.x,g.y],[g.b,g.y,g.x]].forEach(([i,f,c])=>{const r=t[i];r.j++;r.f+=f;r.c+=c;if(f>c)r.g++}));
  return t.sort((a,b)=>b.g-a.g||(b.f-b.c)-(a.f-a.c)||b.f-a.f);
 }
 function close_(){
- const g=T.games.find(g=>!g.done);if(!g||Math.max(g.x,g.y)<21)return;g.done=true;
+ const g=T.games.find(g=>!g.done);if(!g||!over(g,T))return;g.done=true;
  if(T.games.every(x=>x.done)&&g.k===G){
   const r=table(),add=(a,b,k)=>T.games.push({a:r[a].i,b:r[b].i,x:0,y:0,done:false,k});
   if(T.n===4)add(2,3,'3er y 4to puesto');
@@ -63,22 +64,24 @@ function close_(){
 }
 function view(){
  let h='';
- if(!T)h='<h2>¿Cuántos equipos?</h2>'+[2,3,4].map(n=>`<button class="p" data-a="start" data-v="${n}">${n} equipos</button>`).join('');
+ if(!T)h='<h2>¿Cuántos equipos?</h2>'+[2,3,4].map(n=>`<button class="p ${cfg.n===n?'sel':''}" data-a="num" data-v="${n}">${n} equipos</button>`).join('')+(cfg.n?`<label>Partidos a<select id="pts"><option value="21">21 puntos</option><option value="15" ${cfg.pts==15?'selected':''}>15 puntos</option></select></label><label>¿Diferencia de 2?<select id="dif"><option value="0">No</option><option value="1" ${cfg.dif?'selected':''}>Sí</option></select></label><button class="p" data-a="start">Empezar torneo</button>`:'');
  else{
   const g=T.games.find(g=>!g.done);
   if(g){
-   const fin=g.x>=21||g.y>=21;
-   h=`<h2>${g.k}, partido ${T.games.indexOf(g)+1}</h2><div class="score">${['x','y'].map(s=>`<div class="box"><strong>${N(s==='x'?g.a:g.b)}</strong><b>${g[s]}</b><button class="plus" data-a="pt" data-v="${s}" ${fin?'disabled':''}>+1</button><button data-a="min" data-v="${s}">−1</button></div>`).join('')}</div>${fin?'<button class="p" data-a="close">Terminar partido</button>':''}`;
+   const fin=over(g,T);
+   h=`<h2>${g.k}, partido ${T.games.indexOf(g)+1}</h2><p><small>A ${T.pts||21} puntos, ${T.dif?'con':'sin'} diferencia de 2</small></p><div class="score">${['x','y'].map(s=>`<div class="box"><strong>${N(s==='x'?g.a:g.b)}</strong><b>${g[s]}</b><button class="plus" data-a="pt" data-v="${s}" ${fin?'disabled':''}>+1</button><button data-a="min" data-v="${s}">−1</button></div>`).join('')}</div>${fin?'<button class="p" data-a="close">Terminar partido</button>':''}`;
   }else{const l=T.games[T.games.length-1];h=`<div class="box sel"><h2>Campeón: ${N(l.x>l.y?l.a:l.b)} 🏆</h2></div>`}
   h+=`<h2>Tabla</h2><table><tr><th>Equipo</th><th>PJ</th><th>G</th><th>Dif</th><th>Tantos</th></tr>${table().map(r=>`<tr><td>${N(r.i)}</td><td>${r.j}</td><td>${r.g}</td><td>${r.f-r.c}</td><td>${r.f}</td></tr>`).join('')}</table><h2>Partidos</h2>`+T.games.map(g=>`<div class="box">${N(g.a)} <b>${g.x} - ${g.y}</b> ${N(g.b)} <small>${g.k}</small></div>`).join('')+`<button class="p" data-a="new">${arm?'Tocá otra vez para borrar todo':'Nuevo torneo'}</button>`;
  }
  document.getElementById('v').innerHTML=h;
 }
+document.addEventListener('change',e=>{if(e.target.id==='pts'||e.target.id==='dif')cfg[e.target.id]=+e.target.value});
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  const {a,v}=b.dataset;
  if(a==='new'){if(arm){T=null;arm=false}else arm=true}else arm=false;
- if(a==='start')start(+v);
+ if(a==='num')cfg.n=+v;
+ if(a==='start')start(cfg);
  if(a==='pt'||a==='min'){const g=T.games.find(g=>!g.done);g[v]=Math.max(0,g[v]+(a==='pt'?1:-1))}
  if(a==='close')close_();
  save();view();

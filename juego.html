@@ -88,9 +88,10 @@ function build(){
 function start(){
  const n=S.teams.length;
  const f=n===4?[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]]:n===3?[[0,1],[1,2],[2,0],[1,0],[2,1],[0,2]]:[[0,1],[1,0],[0,1]];
- S.tour={teams:S.teams.map(t=>t.slice()),games:f.map(([a,b])=>({a,b,x:0,y:0,done:false,k:'Fase de grupos'})),end:false};
+ S.tour={pts:+S.pts||21,dif:+S.dif||0,teams:S.teams.map(t=>t.slice()),games:f.map(([a,b])=>({a,b,x:0,y:0,done:false,k:'Fase de grupos'})),end:false};
  tab='T';
 }
+const over=(g,t)=>Math.max(g.x,g.y)>=(t.pts||21)&&(!t.dif||Math.abs(g.x-g.y)>=2);
 function table(){
  const t=S.tour.teams.map((_,i)=>({i,j:0,g:0,f:0,c:0}));
  S.tour.games.filter(g=>g.done&&g.k==='Fase de grupos').forEach(g=>{
@@ -124,7 +125,7 @@ function view(){
   h+=`<h2>Actualizar lista</h2><textarea id="bk" aria-label="Link recibido" placeholder="Pegá acá el link recibido"></textarea><button class="p" data-a="imp">Cargar jugadores</button>`;
  }
  if(tab==='E'){
-  h+=`<label>Cantidad de equipos<select id="n">${[2,3,4].map(n=>`<option ${n==S.n?'selected':''}>${n}</option>`).join('')}</select></label><button class="p" data-a="build">Armar equipos</button>`;
+  h+=`<label>Cantidad de equipos<select id="n">${[2,3,4].map(n=>`<option ${n==S.n?'selected':''}>${n}</option>`).join('')}</select></label><label>Partidos a<select id="pts"><option value="21">21 puntos</option><option value="15" ${S.pts==15?'selected':''}>15 puntos</option></select></label><label>¿Diferencia de 2?<select id="dif"><option value="0">No</option><option value="1" ${S.dif?'selected':''}>Sí</option></select></label><button class="p" data-a="build">Armar equipos</button>`;
   if(S.teams){
    h+=`<p><small>Para cambiar a mano: tocá un jugador y después otro.</small></p>`+S.teams.map((t,i)=>`<div class="box"><b>${COL[i]}</b> <small>${t.length} jugadores</small>${t.map(id=>`<button class="pl ${sel===id?'sel':''}" data-a="swap" data-v="${id}">${esc(P(id)?.name||'?')}</button>`).join('')}</div>`).join('');
    h+=`<button class="p" data-a="start">${arm==='start'?'Hay un torneo abierto: tocá otra vez para reemplazarlo':'Empezar torneo'}</button>`;
@@ -136,7 +137,7 @@ function view(){
   else{
    const g=T.games.find(g=>!g.done);
    if(g){
-    const fin=g.x>=21||g.y>=21;
+    const fin=over(g,T);
     h+=`<h2>${g.k}, partido ${T.games.indexOf(g)+1}</h2><div class="score">${['x','y'].map(s=>{const i=s==='x'?g.a:g.b;return`<div class="box"><strong>${COL[i]}</strong><b>${g[s]}</b><button class="plus" data-a="pt" data-v="${s}" ${fin?'disabled':''}>+1</button><button data-a="min" data-v="${s}">−1</button><p><small>${bench(i)}</small></p></div>`}).join('')}</div>${fin?'<button class="p" data-a="close">Terminar partido</button>':''}`;
    }else{const l=T.games[T.games.length-1];h+=`<div class="box sel"><h2>Campeón: ${COL[l.x>l.y?l.a:l.b]} 🏆</h2></div>`}
    h+=`<h2>Tabla</h2><table><tr><th>Equipo</th><th>PJ</th><th>G</th><th>Dif</th><th>Tantos</th></tr>${table().map(r=>`<tr><td>${COL[r.i]}</td><td>${r.j}</td><td>${r.g}</td><td>${r.f-r.c}</td><td>${r.f}</td></tr>`).join('')}</table><h2>Partidos</h2>`+T.games.map(g=>`<div class="box">${COL[g.a]} <b>${g.x} - ${g.y}</b> ${COL[g.b]} <small>${g.k}</small></div>`).join('');
@@ -148,7 +149,7 @@ function view(){
 }
 document.addEventListener('change',e=>{
  if(e.target.dataset.here){P(e.target.dataset.here).here=e.target.checked;save();const y=scrollY;view();scrollTo(0,y)}
- if(e.target.id==='n'){S.n=+e.target.value;save()}
+ if(['n','pts','dif'].includes(e.target.id)){S[e.target.id]=+e.target.value;save()}
 });
 document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
