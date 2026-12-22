@@ -189,7 +189,7 @@ document.addEventListener('click',e=>{
   const d=S.players.map(p=>[p.id,p.name,p.sex,p.niv,p.alt,p.arm,p.rec,p.saq??1,p.mov??1,p.fig?1:0]);
   const url=new URL('juego.html',location.href).href.split('#')[0]+'#d='+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d))));
   const copy=()=>{$('bk').value=url;$('bk').select();navigator.clipboard?.writeText(url);b.textContent='Link copiado: pegalo en WhatsApp'};
-  if(navigator.share)navigator.share({text:url}).catch(e=>{if(e.name!=='AbortError')copy()});else copy();
+  copy();
   return}
  if(a==='exp'){$('bk').value=JSON.stringify(S.players);$('bk').select();return}
  if(a==='imp'){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d)||!d.every(p=>p.id&&p.name&&/^p\d+$/.test(p.id)))throw 0;S.players=d;S.teams=null;msg='Copia restaurada.'}catch(e){msg='La copia no es válida. Pegá el texto completo.'}y=0}
