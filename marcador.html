@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vóley: torneo</title>
+<style>
+:root{--bg:#eef3fb;--card:#fff;--tx:#10224a;--mut:#56648a;--ac:#1c4fd6;--ye:#ffd21f;--ln:#cdd8ee;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1632;--card:#162248;--tx:#eef2ff;--mut:#a3b0d6;--ac:#4a7bff;--ln:#2c3a68;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0c1632;--card:#162248;--tx:#eef2ff;--mut:#a3b0d6;--ac:#4a7bff;--ln:#2c3a68;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:12px 12px 90px}
+h1{font-size:1.4rem;margin:4px 0 12px;border-bottom:6px solid var(--ye);padding-bottom:6px}
+h2{font-size:1.05rem;margin:16px 0 8px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav button{flex:1;border:0;border-radius:0;background:none;padding:14px 2px}
+nav button.on{background:var(--ye);color:#10224a;font-weight:700}
+button,input,select{font:inherit;color:var(--tx);background:var(--card);border:1px solid var(--ln);border-radius:8px;padding:9px 12px}
+.p{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700;width:100%;margin-top:10px}
+.box{background:var(--card);border:1px solid var(--ln);border-radius:10px;padding:10px;margin:8px 0}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+label{display:block;font-size:.85rem;color:var(--mut);margin-top:6px}
+label input[type=text],label select{width:100%}
+input[type=checkbox]{width:22px;height:22px}
+small{color:var(--mut)}
+.sel{outline:3px solid var(--ye)}
+.pl{width:100%;text-align:left;margin:3px 0}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:8px;text-align:center}
+.score b{display:block;font-size:4.5rem;font-variant-numeric:tabular-nums}
+.score button{width:100%;margin-top:6px}
+.plus{padding:22px;font-size:1.5rem;background:var(--ac);color:#fff}
+table{width:100%;border-collapse:collapse}
+td,th{padding:6px 3px;border-bottom:1px solid var(--ln);text-align:center}
+td:first-child,th:first-child{text-align:left}
+textarea{width:100%;height:80px}
+</style>
+</head>
+<body>
+<main><h1>Vóley: torneo</h1><div id="v"></div></main>
+<script>
+const KEY='voley-marcador',G='Fase de grupos';
+let T=null,arm=false;
+try{T=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(T))}catch(e){}};
+const N=i=>'Equipo '+'ABCD'[i];
+function start(n){
+ const f=n===4?[[0,1],[2,3],[0,2],[1,3],[0,3],[1,2]]:n===3?[[0,1],[1,2],[2,0],[1,0],[2,1],[0,2]]:[[0,1],[1,0],[0,1]];
+ T={n,games:f.map(([a,b])=>({a,b,x:0,y:0,done:false,k:G}))};
+}
+function table(){
+ const t=Array.from({length:T.n},(_,i)=>({i,j:0,g:0,f:0,c:0}));
+ T.games.filter(g=>g.done&&g.k===G).forEach(g=>[[g.a,g.x,g.y],[g.b,g.y,g.x]].forEach(([i,f,c])=>{const r=t[i];r.j++;r.f+=f;r.c+=c;if(f>c)r.g++}));
+ return t.sort((a,b)=>b.g-a.g||(b.f-b.c)-(a.f-a.c)||b.f-a.f);
+}
+function close_(){
+ const g=T.games.find(g=>!g.done);if(!g||Math.max(g.x,g.y)<21)return;g.done=true;
+ if(T.games.every(x=>x.done)&&g.k===G){
+  const r=table(),add=(a,b,k)=>T.games.push({a:r[a].i,b:r[b].i,x:0,y:0,done:false,k});
+  if(T.n===4)add(2,3,'3er y 4to puesto');
+  add(0,1,'Final');
+ }
+}
+function view(){
+ let h='';
+ if(!T)h='<h2>¿Cuántos equipos?</h2>'+[2,3,4].map(n=>`<button class="p" data-a="start" data-v="${n}">${n} equipos</button>`).join('');
+ else{
+  const g=T.games.find(g=>!g.done);
+  if(g){
+   const fin=g.x>=21||g.y>=21;
+   h=`<h2>${g.k}, partido ${T.games.indexOf(g)+1}</h2><div class="score">${['x','y'].map(s=>`<div class="box"><strong>${N(s==='x'?g.a:g.b)}</strong><b>${g[s]}</b><button class="plus" data-a="pt" data-v="${s}" ${fin?'disabled':''}>+1</button><button data-a="min" data-v="${s}">−1</button></div>`).join('')}</div>${fin?'<button class="p" data-a="close">Terminar partido</button>':''}`;
+  }else{const l=T.games[T.games.length-1];h=`<div class="box sel"><h2>Campeón: ${N(l.x>l.y?l.a:l.b)} 🏆</h2></div>`}
+  h+=`<h2>Tabla</h2><table><tr><th>Equipo</th><th>PJ</th><th>G</th><th>Dif</th><th>Tantos</th></tr>${table().map(r=>`<tr><td>${N(r.i)}</td><td>${r.j}</td><td>${r.g}</td><td>${r.f-r.c}</td><td>${r.f}</td></tr>`).join('')}</table><h2>Partidos</h2>`+T.games.map(g=>`<div class="box">${N(g.a)} <b>${g.x} - ${g.y}</b> ${N(g.b)} <small>${g.k}</small></div>`).join('')+`<button class="p" data-a="new">${arm?'Tocá otra vez para borrar todo':'Nuevo torneo'}</button>`;
+ }
+ document.getElementById('v').innerHTML=h;
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const {a,v}=b.dataset;
+ if(a==='new'){if(arm){T=null;arm=false}else arm=true}else arm=false;
+ if(a==='start')start(+v);
+ if(a==='pt'||a==='min'){const g=T.games.find(g=>!g.done);g[v]=Math.max(0,g[v]+(a==='pt'?1:-1))}
+ if(a==='close')close_();
+ save();view();
+ if(a==='close'||a==='start')scrollTo(0,0);
+});
+view();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
