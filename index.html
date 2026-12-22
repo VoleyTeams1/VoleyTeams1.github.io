@@ -134,6 +134,7 @@ function view(){
 ${edit?`<button class="p" data-a="del">${arm==='del'?'Tocá otra vez para borrar':'Borrar jugador'}</button>`:''}</div>
 <div class="row"><h2>Presentes: ${S.players.filter(p=>p.here).length} de ${S.players.length}</h2><button data-a="none">Desmarcar</button></div>`;
   h+=S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="box row"><input type="checkbox" aria-label="Presente" data-here="${p.id}" ${p.here?'checked':''}><span style="flex:1">${esc(p.name)}${p.fig?' ⭐':''}<br><small>${p.sex==='H'?'Hombre':'Mujer'}, ${NIV[p.niv]}${p.saq==null?' · falta saque y físico':''}</small></span><button data-a="edit" data-v="${p.id}">Editar</button></div>`).join('');
+  h+=`<button class="p" data-a="send">Enviar jugadores a la app del día de juego</button>`;
   h+=`<h2>Copia de seguridad de jugadores</h2><textarea id="bk" aria-label="Copia"></textarea><div class="row"><button data-a="exp">Crear copia</button><button data-a="imp">Restaurar copia</button></div>`;
  }
  if(tab==='E'){
@@ -183,6 +184,13 @@ document.addEventListener('click',e=>{
   arm=null;
  }
  if(a==='none')S.players.forEach(p=>p.here=false);
+ if(a==='send'){
+  if(!S.players.length){msg='Primero cargá jugadores.';view();return}
+  const d=S.players.map(p=>[p.id,p.name,p.sex,p.niv,p.alt,p.arm,p.rec,p.saq??1,p.mov??1,p.fig?1:0]);
+  const url=new URL('juego.html',location.href).href.split('#')[0]+'#d='+btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(d))));
+  const copy=()=>{$('bk').value=url;$('bk').select();navigator.clipboard?.writeText(url);b.textContent='Link copiado: pegalo en WhatsApp'};
+  if(navigator.share)navigator.share({text:url}).catch(e=>{if(e.name!=='AbortError')copy()});else copy();
+  return}
  if(a==='exp'){$('bk').value=JSON.stringify(S.players);$('bk').select();return}
  if(a==='imp'){try{const d=JSON.parse($('bk').value);if(!Array.isArray(d)||!d.every(p=>p.id&&p.name&&/^p\d+$/.test(p.id)))throw 0;S.players=d;S.teams=null;msg='Copia restaurada.'}catch(e){msg='La copia no es válida. Pegá el texto completo.'}y=0}
  if(a==='build'){build();y=0}
