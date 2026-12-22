@@ -44,7 +44,7 @@ textarea{width:100%;height:80px}
 <main><h1>Vóley de los domingos</h1><div id="v"></div></main>
 <nav id="nav"></nav>
 <script>
-const KEY='voley1',NIV=['','Malo','Medio ↓','Medio','Medio ↑','Bueno'],HAB=['No','Normal','Bien'],ALT=['Baja','Media','Alta'],COL=['Azul','Amarillo','Rojo','Verde'];
+const KEY='voley1',NIV=['','Malo','Medio ↓','Medio','Medio ↑','Bueno'],HAB=['No','Normal','Bien'],ALT=['Baja','Media','Alta'],SAQ=['Fácil (de abajo)','Normal','Fuerte'],MOV=['Poca (no se mueve)','Normal','Buena (corre y llega)'],COL=['Azul','Amarillo','Rojo','Verde'];
 let S={players:[],teams:null,n:4,tour:null,hist:[]},tab='J',edit=null,sel=null,arm=null,msg='';
 try{S=Object.assign(S,JSON.parse(localStorage.getItem(KEY))||{})}catch(e){}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg='No se pudo guardar en este celular.'}};
@@ -52,7 +52,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const P=id=>S.players.find(p=>p.id===id);
 const opt=(a,v,from=0)=>a.map((t,i)=>i<from?'':`<option value="${i}" ${i==v?'selected':''}>${t}</option>`).join('');
-const power=p=>(+p.niv+(p.alt-1)*.3+(p.arm-1)*.3+(p.rec-1)*.3)*(p.sex==='M'?.7:1);
+const power=p=>(+p.niv+(p.alt-1)*.3+(p.arm-1)*.3+(p.rec-1)*.3+((p.saq??1)-1)*.3+((p.mov??1)-1)*.5)*(p.sex==='M'?.7:1);
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
 const spread=a=>{const m=avg(a);return a.reduce((s,x)=>s+(x-m)**2,0)};
 
@@ -61,6 +61,7 @@ function cost(T){
  let c=spread(ps.map(t=>avg(t.map(power))))*10;
  for(const s of ['H','M'])c+=spread(ps.map(t=>avg(t.filter(p=>p.sex===s).map(power))))*3;
  c+=spread(ps.map(t=>t.filter(p=>p.arm==2).length))+spread(ps.map(t=>t.filter(p=>p.rec==2).length))*.5;
+ for(const [k,v,w] of [['saq',2,.6],['mov',0,.8],['mov',2,.6]])c+=spread(ps.map(t=>t.filter(p=>(p[k]??1)===v).length))*w;
  ps.forEach(t=>{const f=t.filter(p=>p.fig).length;c+=1000*f*(f-1)});
  return c;
 }
@@ -118,7 +119,7 @@ function bench(i){
 function view(){
  let h=msg?`<div class="box sel">${msg}</div>`:'';msg='';
  if(tab==='J'){
-  const p=edit&&P(edit)||{name:'',sex:'H',niv:3,alt:1,arm:1,rec:1};
+  const p=edit&&P(edit)||{name:'',sex:'H',niv:3,alt:1,arm:1,rec:1,saq:1,mov:1};
   h+=`<div class="box"><b>${edit?'Editar jugador':'Agregar jugador'}</b>
 <label>Nombre<input type="text" id="nm" value="${esc(p.name)}"></label>
 <label>Sexo<select id="sx"><option value="H">Hombre</option><option value="M" ${p.sex==='M'?'selected':''}>Mujer</option></select></label>
@@ -126,11 +127,13 @@ function view(){
 <label>Altura<select id="al">${opt(ALT,p.alt)}</select></label>
 <label>Armado<select id="ar">${opt(HAB,p.arm)}</select></label>
 <label>Recepción<select id="rc">${opt(HAB,p.rec)}</select></label>
+<label>Saque<select id="sq">${opt(SAQ,p.saq??1)}</select></label>
+<label>Estado físico<select id="mv">${opt(MOV,p.mov??1)}</select></label>
 <label class="row">De los mejores (separar)<input type="checkbox" id="fg" ${p.fig?'checked':''}></label>
 <button class="p" data-a="add">${edit?'Guardar cambios':'Agregar'}</button>
 ${edit?`<button class="p" data-a="del">${arm==='del'?'Tocá otra vez para borrar':'Borrar jugador'}</button>`:''}</div>
 <div class="row"><h2>Presentes: ${S.players.filter(p=>p.here).length} de ${S.players.length}</h2><button data-a="none">Desmarcar</button></div>`;
-  h+=S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="box row"><input type="checkbox" aria-label="Presente" data-here="${p.id}" ${p.here?'checked':''}><span style="flex:1">${esc(p.name)}${p.fig?' ⭐':''}<br><small>${p.sex==='H'?'Hombre':'Mujer'}, ${NIV[p.niv]}</small></span><button data-a="edit" data-v="${p.id}">Editar</button></div>`).join('');
+  h+=S.players.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div class="box row"><input type="checkbox" aria-label="Presente" data-here="${p.id}" ${p.here?'checked':''}><span style="flex:1">${esc(p.name)}${p.fig?' ⭐':''}<br><small>${p.sex==='H'?'Hombre':'Mujer'}, ${NIV[p.niv]}${p.saq==null?' · falta saque y físico':''}</small></span><button data-a="edit" data-v="${p.id}">Editar</button></div>`).join('');
   h+=`<h2>Copia de seguridad de jugadores</h2><textarea id="bk" aria-label="Copia"></textarea><div class="row"><button data-a="exp">Crear copia</button><button data-a="imp">Restaurar copia</button></div>`;
  }
  if(tab==='E'){
@@ -167,7 +170,7 @@ document.addEventListener('click',e=>{
  if(a==='add'){
   const name=$('nm').value.trim();
   if(!name){msg='Escribí el nombre.';y=0}else{
-   const d={name,sex:$('sx').value,niv:+$('nv').value,alt:+$('al').value,arm:+$('ar').value,rec:+$('rc').value,fig:$('fg').checked};
+   const d={name,sex:$('sx').value,niv:+$('nv').value,alt:+$('al').value,arm:+$('ar').value,rec:+$('rc').value,saq:+$('sq').value,mov:+$('mv').value,fig:$('fg').checked};
    if(edit)Object.assign(P(edit),d);else S.players.push({id:'p'+Date.now(),here:true,...d});
    edit=null;
   }
